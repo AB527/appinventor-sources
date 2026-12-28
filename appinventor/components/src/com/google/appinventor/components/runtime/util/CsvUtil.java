@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -95,13 +96,10 @@ public final class CsvUtil {
     private final Pattern ESCAPED_QUOTE_PATTERN = Pattern.compile("\"\"");
 
     /**
-     * Character buffer for cell parsing. The size limits the largest parsable
-     * cell. Specifically, if an unquoted cell and its trailing delimiter exceed
-     * this limit, the cell will be split at the limit. Moreover, a quoted large
-     * cell will cause a syntax error as when we reach end-of-file without
-     * reading a closing quote.
+     * Character buffer for cell parsing. A cell must fit in the buffer to be
+     * parsed, so {@link #fill()} grows the buffer when a single cell fills it.
      */
-    private final char[] buf = new char[10240];
+    private char[] buf = new char[10240];
 
     private final Reader in;
 
@@ -232,9 +230,12 @@ public final class CsvUtil {
     }
 
     /**
-     * Fills {@code buf} from the reader.
+     * Fills {@code buf} from the reader, growing it first if it is already full.
      */
     private void fill() {
+      if (opened && limit == buf.length) {
+        buf = Arrays.copyOf(buf, buf.length * 2);
+      }
       int toFill = buf.length - limit;
       while (opened && toFill > 0) {
         try {

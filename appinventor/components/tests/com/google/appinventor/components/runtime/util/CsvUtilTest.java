@@ -11,6 +11,7 @@ import com.google.appinventor.components.runtime.util.YailList;
 import junit.framework.TestCase;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 
 /**
  * Test CsvUtil methods (converting between YailLists and CSV-formatted strings.
@@ -189,5 +190,50 @@ public class CsvUtilTest extends TestCase {
     YailList list2 = CsvUtil.fromCsvTable(testString2);
     assertEquals(list2.getObject(0), list1.getObject(0));
     assertEquals(list2.getObject(1), list1.getObject(1));
+  }
+
+  public void testLongQuotedCellRoundTrip() throws Exception {
+    // Cells longer than the parser's initial buffer must survive a write/read round trip.
+    String longCell = repeat('a', 25000);
+    ArrayList<String> original = new ArrayList<String>();
+    original.add(longCell);
+    original.add("b");
+    YailList row = CsvUtil.fromCsvRow(CsvUtil.toCsvRow(YailList.makeList(original)));
+    assertEquals(2, row.size());
+    assertEquals(longCell, row.getString(0));
+    assertEquals("b", row.getString(1));
+  }
+
+  public void testLongUnquotedCellIsNotSplit() throws Exception {
+    String longCell = repeat('a', 25000);
+    YailList table = CsvUtil.fromCsvTable("x," + longCell + ",y\r\nc,d,e\r\n");
+    assertEquals(2, table.size());
+    YailList row = (YailList) table.getObject(0);
+    assertEquals(3, row.size());
+    assertEquals(longCell, row.getString(1));
+    assertEquals("y", row.getString(2));
+  }
+
+  public void testCarriageReturnAtEndOfFullBuffer() throws Exception {
+    // The cell and its trailing \r exactly fill the parser's initial buffer of 10240 characters.
+    String cell = repeat('a', 10239);
+    YailList row = CsvUtil.fromCsvRow(cell + "\r");
+    assertEquals(1, row.size());
+    assertEquals(cell, row.getString(0));
+  }
+
+  public void testLongUnclosedQuotedCellFails() {
+    try {
+      CsvUtil.fromCsvRow("\"" + repeat('a', 25000));
+    } catch (Exception e) {
+      return;  // expected
+    }
+    fail();
+  }
+
+  private static String repeat(char c, int count) {
+    char[] chars = new char[count];
+    Arrays.fill(chars, c);
+    return new String(chars);
   }
 }
